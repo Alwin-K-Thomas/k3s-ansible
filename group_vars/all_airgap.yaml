@@ -1,0 +1,46 @@
+# Air-gap specific overrides
+install_mode: "airgap"
+
+# Disable all external connectivity
+k3s_airgap_mode: true
+external_dns_disabled: true
+external_ntp_disabled: true
+
+# Use local registry for all images
+system_default_registry: "{{ local_services.container_registry }}"
+
+# K3s air-gap configuration
+k3s_server_manifests_urls: []
+k3s_agent_config:
+  private-registry: "{{ local_services.container_registry }}"
+
+# Cilium air-gap settings
+cilium_config:
+  image:
+    repository: "{{ local_services.container_registry }}/cilium"
+    tag: "v{{ cilium_version }}"
+  operator:
+    image:
+      repository: "{{ local_services.container_registry }}/operator-generic"
+      tag: "v{{ cilium_version }}"
+  hubble:
+    enabled: false
+
+# ArgoCD air-gap settings
+argocd_config:
+  server:
+    image:
+      repository: "{{ local_services.container_registry }}/argocd"
+      tag: "{{ argocd_version }}"
+  controller:
+    image:
+      repository: "{{ local_services.container_registry }}/argocd"
+      tag: "{{ argocd_version }}"
+
+# DNS settings for air-gapped environment
+airgap_dns:
+  - "{{ local_services.dns_server }}"
+
+# NTP settings for air-gapped environment
+airgap_ntp:
+  - "{{ local_services.ntp_server }}"

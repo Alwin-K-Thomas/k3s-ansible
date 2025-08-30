@@ -1,0 +1,103 @@
+- name: Provision VMs for Air-Gapped Environment
+  hosts: localhost
+  gather_facts: no
+  vars_files:
+    - ../proxmox_vars.yml
+    - ../airgap_vars.yml
+  tasks:
+    - name: Copy Ubuntu cloud image to Proxmox host
+      copy:
+        src: "{{ offline_images.ubuntu_cloud }}"
+        dest: "/tmp/ubuntu-22.04-cloudimg.img"
+        mode: '0644'
+      delegate_to: "{{ proxmox_host }}"
+
+    - name: Create air-gapped VM template
+      community.general.proxmox_kvm:
+        api_host: "{{ proxmox_host }}"
+        api_user: "{{ proxmox_user }}"
+        api_password: "{{ proxmox_password }}"
+        node: "{{ proxmox_node }}"
+        vmid: "{{ vm_template_id }}"
+        name: "{{ vm_template_name }}-airgap"
+        memory: 2048
+        cores: 2
+        net:
+          net0: "virtio,bridge={{ vm_bridge }}"
+        serial:
+          serial0: socket
+        vga: serial0
+        ostype: l26
+        agent: 1
+        state: present
+
+    - name: Import disk image for air-gap template
+      shell: |
+        qm importdisk {{ vm_template_id }} /tmp/ubuntu-22.04-cloudimg.img {{ vm_storage }}
+        qm set {{ vm_template_id }} --scsi0 {{ vm_storage }}:vm-{{ vm_template_id }}-disk-0
+        qm set {{ vm_template_id }} --boot c --bootdisk scsi0
+        qm set {{ vm_template_id }} --ide2 {{ vm_storage }}:cloudinit
+        qm set {{ vm_template_id }} --serial0 socket --vga serial0
+        qm set {{ vm_template_id }} --agent enabled=1
+      delegate_to: "{{ proxmox_host }}"
+
+    - name: Convert to template
+      community.general.proxmox_kvm:
+        api_host: "{{ proxmox_host }}"
+        api_user: "{{ proxmox_user }}"
+        api_password: "{{ proxmox_password }}"
+        node: "{{ proxmox_node }}"
+        vmid: "{{ vm_template_id }}"
+        state: template
+
+    - name: Create VMs with air-gap configuration
+      community.general.proxmox_kvm:
+        api_host: "{{ proxmox_host }}"
+        api_user: "{{ proxmox_user }}"
+        api_password: "{{ proxmox_password }}"
+        node: "{{ proxmox_node }}"
+        name: "{{ item.1.name }}"
+        vmid: "{{ item.1.vmid }}"
+        clone: "{{ vm_template_name }}-airgap"
+        full: yes
+        state: present
+        cores: "{{ item.1.cores }}"
+        memory: "{{ item.1.memory }}"
+        net:
+          net0: "virtio,bridge={{ vm_bridge }}{% if vm_vlan %},tag={{ vm_vlan }}{% endif %}"
+        scsi:
+          scsi0: "{{ vm_storage }}:{{ item.1.disk_size }}"
+        boot: "order=scsi0"
+        ostype: "l26"
+        agent: 1
+        ciuser: "{{ cloud_init_user }}"
+        cipassword: "{{ cloud_init_user }}"
+        sshkeys: "{{ ssh_public_key }}"
+        ipconfig:
+          ipconfig0: "ip={{ item.1.ip }},gw={{ item.1.gateway }}"
+        nameservers: "{{ airgap_dns | join(' ') }}"
+        searchdomains: "local"
+        onboot: yes
+      loop: "{{ vms | dict2items | subelements('value') }}"
+      loop_control:
+        label: "{{ item.1.name }}"
+
+    - name: Start VMs
+      community.general.proxmox_kvm:
+        api_host: "{{ proxmox_host }}"
+        api_user: "{{ proxmox_user }}"
+        api_password: "{{ proxmox_password }}"
+        node: "{{ proxmox_node }}"
+        name: "{{ item.1.name }}"
+        vmid: "{{ item.1.vmid }}"
+        state: started
+      loop: "{{ vms | dict2items | subelements('value') }}"
+      loop_control:
+        label: "{{ item.1.name }}"
+
+    - name: Generate dynamic inventory for air-gap
+      template:
+        src: ../templates/airgap-inventory.yml.j2
+        dest: ../inventories/dynamic/hosts.yml
+      vars:
+        vm_data: "{{ vms }}"

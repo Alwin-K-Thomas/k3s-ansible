@@ -1,0 +1,38 @@
+{% if join_existing is not defined %}
+# First master configuration
+cluster-init: true
+{% else %}
+# Additional master configuration
+server: "https://{{ hostvars[groups[group_names[0]][0]]['ansible_default_ipv4']['address'] }}:6443"
+{% endif %}
+
+token: "{{ k3s_token }}"
+
+# Disable components for Cilium
+disable:
+  - traefik
+  - servicelb
+  - metrics-server
+  - flannel
+
+# Network configuration
+cluster-cidr: "{{ pod_cidr }}"
+service-cidr: "{{ service_cidr }}"
+cluster-dns: "{{ cluster_dns }}"
+cluster-domain: "{{ cluster_domain }}"
+
+# Air-gap specific settings
+disable-cloud-controller: true
+disable-network-policy: true
+flannel-backend: "none"
+
+# Security
+tls-san:
+  - "{{ ansible_default_ipv4.address }}"
+
+# Node configuration
+node-name: "{{ inventory_hostname }}"
+node-ip: "{{ ansible_default_ipv4.address }}"
+
+# Air-gap image configuration
+airgap-extra-registry: "{{ local_services.container_registry }}"

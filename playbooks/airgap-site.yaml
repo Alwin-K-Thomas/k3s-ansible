@@ -1,0 +1,39 @@
+- name: Air-Gapped K3s Multi-Cluster Deployment
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../airgap_vars.yml
+  tasks:
+    - name: Display air-gap deployment information
+      debug:
+        msg: |
+          Starting AIR-GAPPED deployment
+          
+          Offline artifacts: {{ offline_artifacts_path }}
+          Local registry: {{ local_services.container_registry }}
+          Local HTTP server: {{ local_services.http_server }}
+          
+          Clusters to deploy: {{ groups.keys() | select('ne', 'all') | list }}
+
+    - name: Verify offline artifacts exist
+      stat:
+        path: "{{ item }}"
+      register: artifact_check
+      failed_when: not artifact_check.stat.exists
+      loop:
+        - "{{ offline_binaries.k3s }}"
+        - "{{ offline_binaries.cilium }}"
+        - "{{ offline_images.ubuntu_cloud }}"
+        - "{{ offline_images.k3s_airgap }}"
+        - "{{ offline_manifests.argocd }}"
+
+    - name: Artifacts verification successful
+      debug:
+        msg: "All required offline artifacts are present"
+
+- import_playbook: airgap-provision.yml
+- import_playbook: airgap-common.yml  
+- import_playbook: airgap-k3s.yml
+- import_playbook: airgap-cilium.yml
+- import_playbook: airgap-argocd.yml
+- import_playbook: airgap-kubeconfig-merge.yml

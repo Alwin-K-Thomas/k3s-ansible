@@ -1,0 +1,47 @@
+# Air-gapped environment configuration
+airgap_mode: true
+
+# Local services (running on Proxmox host or dedicated server)
+local_services:
+  http_server: "10.0.0.50:8080"          # Local artifact server
+  container_registry: "10.0.0.50:5000"  # Local container registry
+  dns_server: "10.0.0.51"                # Local DNS server
+  ntp_server: "10.0.0.52"               # Local NTP server
+
+# Offline artifacts location (USB drive simulation)
+offline_artifacts_path: "./offline-artifacts"
+
+offline_binaries:
+  k3s: "{{ offline_artifacts_path }}/binaries/k3s-v1.28.8+k3s1"
+  cilium: "{{ offline_artifacts_path }}/binaries/cilium-linux-amd64"
+  argocd: "{{ offline_artifacts_path }}/binaries/argocd-linux-amd64"
+  helm: "{{ offline_artifacts_path }}/binaries/helm-v3.12.0-linux-amd64.tar.gz"
+
+offline_images:
+  ubuntu_cloud: "{{ offline_artifacts_path }}/images/ubuntu-22.04-cloudimg-amd64.img"
+  k3s_airgap: "{{ offline_artifacts_path }}/images/k3s-airgap-images-amd64.tar.gz"
+  cilium: "{{ offline_artifacts_path }}/images/cilium-images.tar.gz"
+  argocd: "{{ offline_artifacts_path }}/images/argocd-images.tar.gz"
+
+offline_manifests:
+  argocd: "{{ offline_artifacts_path }}/manifests/argocd-install.yaml"
+  cilium_chart: "{{ offline_artifacts_path }}/manifests/cilium-helm-chart.tgz"
+
+offline_packages:
+  ubuntu: "{{ offline_artifacts_path }}/packages/ubuntu-packages.tar.gz"
+  python: "{{ offline_artifacts_path }}/packages/python-packages.tar.gz"
+
+container_images:
+  pause: "{{ local_services.container_registry }}/rancher/mirrored-pause:3.6"
+  cilium: "{{ local_services.container_registry }}/cilium/cilium:v1.15.1"
+  cilium_operator: "{{ local_services.container_registry }}/cilium/operator-generic:v1.15.1"
+  argocd_server: "{{ local_services.container_registry }}/argoproj/argocd:v2.10.2"
+  argocd_controller: "{{ local_services.container_registry }}/argoproj/argocd:v2.10.2"
+  redis: "{{ local_services.container_registry }}/redis:7.0.11-alpine"
+
+airgap_dns:
+  - "{{ local_services.dns_server }}"
+  - "8.8.8.8"
+
+airgap_ntp:
+  - "{{ local_services.ntp_server }}"

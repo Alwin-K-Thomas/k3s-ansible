@@ -1,0 +1,48 @@
+- name: Install Cilium in Air-Gapped Environment
+  hosts: all
+  become: yes
+  vars_files:
+    - ../airgap_vars.yml
+  tasks:
+    - name: Install Cilium (masters only)
+      block:
+        - name: Copy Cilium CLI from offline artifacts
+          copy:
+            src: "{{ offline_binaries.cilium }}"
+            dest: /usr/local/bin/cilium
+            mode: '0755'
+            owner: root
+            group: root
+
+        - name: Wait for K3s API to be ready
+          wait_for:
+            port: 6443
+            host: "{{ ansible_default_ipv4.address }}"
+            timeout: 300
+
+        - name: Install Cilium with local registry images
+          shell: |
+            export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+            cilium install \
+              --version 1.15.1 \
+              --set image.repository={{ local_services.container_registry }}/cilium \
+              --set image.tag=v1.15.1 \
+              --set operator.image.repository={{ local_services.container_registry }}/operator-generic \
+              --set operator.image.tag=v1.15.1 \
+              --set operator.replicas=1 \
+              --set tunnel=vxlan \
+              --set ipam.mode=kubernetes \
+              --set kubeProxyReplacement=partial \
+              --set hubble.enabled=false
+          environment:
+            KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+
+        - name: Wait for Cilium to be ready
+          shell: |
+            export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+            cilium status --wait
+          environment:
+            KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+          retries: 10
+          delay: 30
+      when: node_role == "master" and inventory_hostname == groups[group_names[0]][0]

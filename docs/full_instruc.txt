@@ -1,0 +1,100 @@
+# 1. Prepare USB drive
+./scripts/prepare-usb-artifacts.sh ./offline-artifacts
+
+# Downloads:
+# - K3s binary and airgap images
+# - Cilium CLI and container images  
+# - ArgoCD CLI and manifests
+# - Ubuntu cloud image
+# - System packages (.deb files)
+# - Python packages for Ansible
+
+# 2. Transfer entire project to air-gapped environment
+cp -r k3s-airgapped/ /media/usb-drive/
+
+# 1. Copy from USB to air-gapped machine
+cp -r /media/usb-drive/k3s-airgapped/ ./
+cd k3s-airgapped/
+
+# 2. Verify all artifacts are present
+make airgap-verify
+
+# 3. Install Ansible from offline packages
+make airgap-install
+
+# 4. Configure environment
+nano airgap_vars.yml      # Local service IPs
+nano proxmox_vars.yml     # Proxmox settings
+
+# 5. Setup local infrastructure (optional)
+./scripts/setup-offline-registry.sh
+
+# 6. Deploy everything
+make airgap-full
+
+
+
+
+
+
+# =============================================================================
+# STEP-BY-STEP DEPLOYMENT GUIDE
+# =============================================================================
+
+# Step 1: Prepare Environment (Internet-Connected Machine)
+# ========================================================
+
+# Create project structure
+make prepare
+
+# Download all artifacts (requires internet)
+make download
+
+# Verify artifacts are complete
+make verify
+
+# Transfer entire project to air-gapped environment via:
+# - USB drive
+# - Secure file transfer
+# - Physical media
+
+# Step 2: Air-Gapped Environment Setup
+# ====================================
+
+cd k3s-airgapped/
+
+# Verify artifacts transferred correctly
+make verify
+
+# Install Ansible from offline packages
+make install-offline
+
+# Configure environment for your setup
+make edit-proxmox     # Set Proxmox connection details
+make edit-airgap      # Set local service IPs
+
+# Setup local infrastructure services
+make setup-infrastructure
+
+# Deploy everything
+make airgap-full
+
+# Step 3: Verification and Access
+# ===============================
+
+# Test connectivity
+make ping
+
+# Check cluster status
+make status
+make nodes
+
+# Test local services
+make test-registry
+
+# Access clusters
+ssh ubuntu@10.0.1.10  # Management cluster
+kubectl config get-contexts
+
+# Access ArgoCD
+open http://10.0.1.10:30080  # admin/admin123

@@ -1,0 +1,99 @@
+- name: Configure Air-Gapped Systems
+  hosts: all
+  become: yes
+  gather_facts: yes
+  vars_files:
+    - ../airgap_vars.yml
+  tasks:
+    - name: Extract and install offline Ubuntu packages
+      block:
+        - name: Copy Ubuntu packages to nodes
+          copy:
+            src: "{{ offline_packages.ubuntu }}"
+            dest: "/tmp/ubuntu-packages.tar.gz"
+
+        - name: Extract Ubuntu packages
+          unarchive:
+            src: "/tmp/ubuntu-packages.tar.gz"
+            dest: "/tmp/"
+            remote_src: yes
+
+        - name: Create local package repository
+          shell: |
+            mkdir -p /opt/local-repo
+            cp -r /tmp/ubuntu-packages/* /opt/local-repo/
+            cd /opt/local-repo && dpkg-scanpackages . /dev/null | gzip -9c > Packages.gz
+
+        - name: Configure local APT repository
+          copy:
+            content: |
+              deb [trusted=yes] file:///opt/local-repo ./
+            dest: /etc/apt/sources.list.d/local.list
+
+        - name: Disable external repositories
+          shell: |
+            mv /etc/apt/sources.list /etc/apt/sources.list.bak || true
+            echo "# All external repos disabled for air-gap" > /etc/apt/sources.list
+
+        - name: Update package cache
+          apt:
+            update_cache: yes
+
+    - name: Install required packages from local repository
+      package:
+        name:
+          - curl
+          - wget
+          - unzip
+          - htop
+          - vim
+          - open-iscsi
+          - nfs-common
+          - socat
+          - conntrack
+        state: present
+
+    - name: Configure DNS for air-gap
+      copy:
+        content: |
+          nameserver {{ airgap_dns[0] }}
+          search local
+        dest: /etc/resolv.conf
+
+    - name: Configure NTP for air-gap
+      copy:
+        content: |
+          server {{ airgap_ntp[0] }} iburst
+        dest: /etc/systemd/timesyncd.conf
+      notify: restart timesyncd
+
+    - name: Disable swap
+      shell: |
+        swapoff -a
+        sed -i '/ swap / s/^\(.*\)$/#\1/g' /etc/fstab
+
+    - name: Load kernel modules
+      modprobe:
+        name: "{{ item }}"
+        state: present
+      loop:
+        - overlay
+        - br_netfilter
+
+    - name: Configure sysctl for Kubernetes
+      sysctl:
+        name: "{{ item.key }}"
+        value: "{{ item.value }}"
+        state: present
+        reload: yes
+        sysctl_file: /etc/sysctl.d/k8s.conf
+      loop:
+        - { key: "net.bridge.bridge-nf-call-iptables", value: 1 }
+        - { key: "net.bridge.bridge-nf-call-ip6tables", value: 1 }
+        - { key: "net.ipv4.ip_forward", value: 1 }
+
+  handlers:
+    - name: restart timesyncd
+      systemd:
+        name: systemd-timesyncd
+        state: restarted

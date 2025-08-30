@@ -1,0 +1,61 @@
+# Dynamic inventory template for air-gap environment
+all:
+  children:
+    management:
+      hosts:
+{% for vm in vm_data.management %}
+        {{ vm.name }}:
+          ansible_host: {{ vm.ip.split('/')[0] }}
+          node_role: {{ vm.role }}
+          vmid: {{ vm.vmid }}
+{% endfor %}
+      vars:
+        cluster_name: management
+        cluster_domain: mgmt.k8s.local
+        k3s_version: v1.28.8+k3s1
+        
+    development:
+      hosts:
+{% for vm in vm_data.development %}
+        {{ vm.name }}:
+          ansible_host: {{ vm.ip.split('/')[0] }}
+          node_role: {{ vm.role }}
+          vmid: {{ vm.vmid }}
+{% endfor %}
+      vars:
+        cluster_name: development
+        cluster_domain: dev.k8s.local
+        k3s_version: v1.28.8+k3s1
+        
+    staging:
+      hosts:
+{% for vm in vm_data.staging %}
+        {{ vm.name }}:
+          ansible_host: {{ vm.ip.split('/')[0] }}
+          node_role: {{ vm.role }}
+          vmid: {{ vm.vmid }}
+{% endfor %}
+      vars:
+        cluster_name: staging
+        cluster_domain: stage.k8s.local
+        k3s_version: v1.28.8+k3s1
+        
+    production:
+      hosts:
+{% for vm in vm_data.production %}
+        {{ vm.name }}:
+          ansible_host: {{ vm.ip.split('/')[0] }}
+          node_role: {{ vm.role }}
+          vmid: {{ vm.vmid }}
+{% endfor %}
+      vars:
+        cluster_name: production
+        cluster_domain: prod.k8s.local
+        k3s_version: v1.28.8+k3s1
+
+  vars:
+    ansible_user: ubuntu
+    ansible_ssh_private_key_file: ~/.ssh/id_rsa
+    ansible_become: yes
+    ansible_become_method: sudo
+    airgap_mode: true

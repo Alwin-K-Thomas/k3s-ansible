@@ -1,0 +1,67 @@
+all:
+  children:
+    management:
+      hosts:
+        mgmt-master-01:
+          ansible_host: 10.0.1.10
+          node_role: master
+          vmid: 101
+        mgmt-worker-01:
+          ansible_host: 10.0.1.20
+          node_role: worker
+          vmid: 102
+      vars:
+        cluster_name: management
+        cluster_domain: mgmt.k8s.local
+        k3s_version: v1.28.8+k3s1
+        
+    development:
+      hosts:
+        dev-master-01:
+          ansible_host: 10.0.2.10
+          node_role: master
+          vmid: 201
+        dev-worker-01:
+          ansible_host: 10.0.2.20
+          node_role: worker
+          vmid: 202
+      vars:
+        cluster_name: development
+        cluster_domain: dev.k8s.local
+        k3s_version: v1.28.8+k3s1
+        
+    staging:
+      hosts:
+        stage-master-01:
+          ansible_host: 10.0.3.10
+          node_role: master
+          vmid: 301
+        stage-worker-01:
+          ansible_host: 10.0.3.20
+          node_role: worker
+          vmid: 302
+      vars:
+        cluster_name: staging
+        cluster_domain: stage.k8s.local
+        k3s_version: v1.28.8+k3s1
+        
+    production:
+      hosts:
+        prod-master-01:
+          ansible_host: 10.0.4.10
+          node_role: master
+          vmid: 401
+        prod-worker-01:
+          ansible_host: 10.0.4.20
+          node_role: worker
+          vmid: 402
+      vars:
+        cluster_name: production
+        cluster_domain: prod.k8s.local
+        k3s_version: v1.28.8+k3s1
+
+  vars:
+    ansible_user: ubuntu
+    ansible_ssh_private_key_file: ~/.ssh/id_rsa
+    ansible_become: yes
+    ansible_become_method: sudo

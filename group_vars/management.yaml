@@ -1,0 +1,14 @@
+# Management cluster specific variables for air-gap
+install_argocd: true
+install_cilium: true
+argocd_ingress_enabled: false
+argocd_ingress_host: "argocd.mgmt.k8s.local"
+
+# Additional tools for management cluster
+install_prometheus: false
+install_grafana: false
+install_vault: false
+
+# Air-gap management specific settings
+argocd_server_insecure: true
+argocd_server_grpc_web: true

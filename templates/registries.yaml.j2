@@ -1,0 +1,18 @@
+mirrors:
+  docker.io:
+    endpoint:
+      - "http://{{ local_services.container_registry }}"
+  registry.k8s.io:
+    endpoint:
+      - "http://{{ local_services.container_registry }}"
+  quay.io:
+    endpoint:
+      - "http://{{ local_services.container_registry }}"
+
+configs:
+  "{{ local_services.container_registry }}":
+    auth:
+      username: ""
+      password: ""
+    tls:
+      insecure_skip_verify: true

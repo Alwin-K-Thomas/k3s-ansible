@@ -1,0 +1,63 @@
+# Proxmox connection settings for air-gap environment
+proxmox_host: ""
+proxmox_user: "root@pam"
+proxmox_password: "password"
+proxmox_node: "proxmox"
+
+# VM Template settings
+vm_template_id: 9000
+vm_template_name: "ubuntu-22.04-template"
+
+# Network settings
+vm_bridge: "vmbr0"
+vm_vlan: ""
+
+# Storage settings
+vm_storage: "local-lvm"
+
+# Cloud-init settings
+cloud_init_user: "ubuntu"
+ssh_public_key: ""
+
+# VM definitions for air-gap clusters
+vms:
+  management:
+    - name: "mgmt-master-01"
+      vmid: 101
+      cores: 4
+      memory: 8192
+      disk_size: "50G"
+      ip: ""
+      gateway: "192.168.220.1"
+      role: "master"
+  
+  development:
+    - name: "dev-master-01"
+      vmid: 201
+      cores: 2
+      memory: 4096
+      disk_size: "30G"
+      ip: ""
+      gateway: "192.168.220.1"
+      role: "master"
+
+  staging:
+    - name: "stage-master-01"
+      vmid: 301
+      cores: 4
+      memory: 6144
+      disk_size: "40G"
+      ip: ""
+      gateway: "192.168.220.1"
+      role: "master"
+
+  production:
+    - name: "prod-master-01"
+      vmid: 401
+      cores: 4
+      memory: 8192
+      disk_size: "50G"
+      ip: ""
+      gateway: "192.168.220.1"
+      role: "master"
+

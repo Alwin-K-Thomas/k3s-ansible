@@ -1,0 +1,189 @@
+- name: Install K3s in Air-Gapped Environment
+  hosts: all
+  become: yes
+  vars_files:
+    - ../airgap_vars.yml
+  tasks:
+    - name: Copy K3s binary from offline artifacts
+      copy:
+        src: "{{ offline_binaries.k3s }}"
+        dest: /usr/local/bin/k3s
+        mode: '0755'
+        owner: root
+        group: root
+
+    - name: Copy K3s airgap images
+      copy:
+        src: "{{ offline_images.k3s_airgap }}"
+        dest: /var/lib/rancher/k3s/agent/images/k3s-airgap-images.tar.gz
+        owner: root
+        group: root
+        mode: '0644'
+      vars:
+        ansible_ssh_pipelining: false
+
+    - name: Create K3s directories
+      file:
+        path: "{{ item }}"
+        state: directory
+        mode: '0755'
+      loop:
+        - /etc/rancher/k3s
+        - /var/lib/rancher/k3s/agent/images
+
+    - name: Configure container registry for air-gap
+      template:
+        src: ../templates/registries.yaml.j2
+        dest: /etc/rancher/k3s/registries.yaml
+        mode: '0600'
+
+    - name: Install first master (air-gap mode)
+      block:
+        - name: Generate K3s config for first master (air-gap)
+          template:
+            src: ../templates/airgap-k3s-config.yaml.j2
+            dest: /etc/rancher/k3s/config.yaml
+            mode: '0600'
+
+        - name: Create K3s systemd service (air-gap)
+          copy:
+            content: |
+              [Unit]
+              Description=Lightweight Kubernetes
+              Documentation=https://k3s.io
+              Wants=network-online.target
+              After=network-online.target
+
+              [Install]
+              WantedBy=multi-user.target
+
+              [Service]
+              Type=exec
+              EnvironmentFile=-/etc/default/%N
+              EnvironmentFile=-/etc/sysconfig/%N
+              KillMode=process
+              Delegate=yes
+              LimitNOFILE=1048576
+              LimitNPROC=infinity
+              LimitCORE=infinity
+              TasksMax=infinity
+              TimeoutStartSec=0
+              Restart=always
+              RestartSec=5s
+              ExecStart=/usr/local/bin/k3s server --config /etc/rancher/k3s/config.yaml
+            dest: /etc/systemd/system/k3s.service
+            mode: '0644'
+
+        - name: Start and enable K3s
+          systemd:
+            name: k3s
+            state: started
+            enabled: yes
+            daemon_reload: yes
+
+        - name: Wait for K3s to be ready
+          wait_for:
+            port: 6443
+            host: "{{ ansible_default_ipv4.address }}"
+            delay: 30
+            timeout: 300
+
+        - name: Get K3s token for air-gap
+          slurp:
+            src: /var/lib/rancher/k3s/server/node-token
+          register: k3s_airgap_token
+
+        - name: Set K3s token fact
+          set_fact:
+            k3s_node_token: "{{ k3s_airgap_token.content | b64decode | trim }}"
+      when: node_role == "master" and inventory_hostname == groups[group_names[0]][0]
+
+    - name: Install additional masters (air-gap mode)
+      block:
+        - name: Generate K3s config for additional masters (air-gap)
+          template:
+            src: ../templates/airgap-k3s-config.yaml.j2
+            dest: /etc/rancher/k3s/config.yaml
+            mode: '0600'
+          vars:
+            join_existing: true
+
+        - name: Create K3s systemd service (air-gap)
+          copy:
+            content: |
+              [Unit]
+              Description=Lightweight Kubernetes
+              Documentation=https://k3s.io
+              Wants=network-online.target
+              After=network-online.target
+
+              [Install]
+              WantedBy=multi-user.target
+
+              [Service]
+              Type=exec
+              EnvironmentFile=-/etc/default/%N
+              EnvironmentFile=-/etc/sysconfig/%N
+              KillMode=process
+              Delegate=yes
+              LimitNOFILE=1048576
+              LimitNPROC=infinity
+              LimitCORE=infinity
+              TasksMax=infinity
+              TimeoutStartSec=0
+              Restart=always
+              RestartSec=5s
+              ExecStart=/usr/local/bin/k3s server --config /etc/rancher/k3s/config.yaml
+            dest: /etc/systemd/system/k3s.service
+            mode: '0644'
+
+        - name: Start and enable K3s
+          systemd:
+            name: k3s
+            state: started
+            enabled: yes
+            daemon_reload: yes
+      when: node_role == "master" and inventory_hostname != groups[group_names[0]][0]
+
+    - name: Install worker nodes (air-gap mode)
+      block:
+        - name: Create K3s agent systemd service (air-gap)
+          copy:
+            content: |
+              [Unit]
+              Description=Lightweight Kubernetes
+              Documentation=https://k3s.io
+              Wants=network-online.target
+              After=network-online.target
+
+              [Install]
+              WantedBy=multi-user.target
+
+              [Service]
+              Type=exec
+              EnvironmentFile=-/etc/default/%N
+              EnvironmentFile=-/etc/sysconfig/%N
+              KillMode=process
+              Delegate=yes
+              LimitNOFILE=1048576
+              LimitNPROC=infinity
+              LimitCORE=infinity
+              TasksMax=infinity
+              TimeoutStartSec=0
+              Restart=always
+              RestartSec=5s
+              ExecStart=/usr/local/bin/k3s agent \
+                --server https://{{ hostvars[groups[group_names[0]][0]]['ansible_default_ipv4']['address'] }}:6443 \
+                --token {{ hostvars[groups[group_names[0]][0]]['k3s_node_token'] }} \
+                --node-name {{ inventory_hostname }} \
+                --node-ip {{ ansible_default_ipv4.address }}
+            dest: /etc/systemd/system/k3s-agent.service
+            mode: '0644'
+
+        - name: Start and enable K3s agent
+          systemd:
+            name: k3s-agent
+            state: started
+            enabled: yes
+            daemon_reload: yes
+      when: node_role == "worker"

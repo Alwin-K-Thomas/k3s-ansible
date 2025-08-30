@@ -1,0 +1,43 @@
+# Global variables for all clusters in air-gap environment
+airgap_mode: true
+
+# K3s configuration
+k3s_token: "supersecuretoken123456789"
+k3s_version: "v1.28.8+k3s1"
+k3s_datastore_endpoint: ""
+k3s_disable_traefik: true
+k3s_disable_servicelb: true
+k3s_disable_metrics_server: false
+k3s_disable_local_storage: false
+
+# System settings
+system_timezone: "UTC"
+system_locale: "en_US.UTF-8"
+
+# Network settings
+pod_cidr: "10.42.0.0/16"
+service_cidr: "10.43.0.0/16"
+cluster_dns: "10.43.0.10"
+
+# Container runtime
+containerd_config_default_runtime_name: "runc"
+k3s_server_tls_san: []
+
+# Cilium configuration for air-gap
+cilium_version: "1.15.1"
+cilium_helm_chart_version: "1.15.1"
+
+# ArgoCD configuration
+argocd_version: "v2.10.2"
+argocd_namespace: "argocd"
+argocd_admin_password: "admin123"
+
+# Air-gap specific settings
+offline_artifacts_path: "./offline-artifacts"
+
+# Local services
+local_services:
+  http_server: "10.0.0.50:8080"
+  container_registry: "10.0.0.50:5000"
+  dns_server: "10.0.0.51"
+  ntp_server: "10.0.0.52"
